@@ -35,6 +35,14 @@ cmp Design/AirShift.icon/Assets/Paper.svg "$app/Contents/Resources/Paper.svg"
 cmp Design/AirShift.icon/Assets/Ink.svg "$app/Contents/Resources/Ink.svg"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$app/Contents/Info.plist")" = AirShift
 
+localizations="$app/Contents/Resources/AirShift_AirShift.bundle"
+if [[ -d "$localizations/Contents/Resources" ]]; then
+    localizations="$localizations/Contents/Resources"
+fi
 for language in en ko; do
-    test -s "$app/Contents/Resources/AirShift_AirShift.bundle/Contents/Resources/$language.lproj/Localizable.strings"
+    catalog="$localizations/$language.lproj/Localizable.strings"
+    if [[ ! -s "$catalog" ]]; then
+        printf 'Missing bundled localization: %s\n' "$catalog" >&2
+        exit 1
+    fi
 done
