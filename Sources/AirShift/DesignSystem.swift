@@ -58,7 +58,9 @@ enum AirShiftDesign {
     static let inset = Space.section
     static let heading: CGFloat = 46
     static let headerActionHeight: CGFloat = 32
-    static let editLabelWidth: CGFloat = 37
+    static let rowActionWidth: CGFloat = 54
+    static let rowActionHeight: CGFloat = 24
+    static let numberFieldWidth: CGFloat = 76
     static let sensorHeaderHeight: CGFloat = 34
     static let sensorRowHeight: CGFloat = 30
     static let rule: CGFloat = 1

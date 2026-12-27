@@ -67,8 +67,8 @@ struct EditSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text(title).airHeading(.h2, font: AirShiftDesign.TypeStyle.sheet)
+    VStack(alignment: .leading, spacing: AirShiftDesign.Space.field) {
+      Text(title).airHeading(.h1, font: AirShiftDesign.TypeStyle.sheet)
       Form {
         if case .schedule = editor {
           TextField("Name".localized, text: $rule.name)
@@ -80,7 +80,7 @@ struct EditSheet: View {
             }
           }
           LabeledContent("Starting days".localized) {
-            HStack(spacing: 4) {
+            HStack(spacing: AirShiftDesign.Space.tight) {
               let days = Calendar.autoupdatingCurrent.shortWeekdaySymbols
               ForEach(days.indices, id: \.self) { index in
                 Toggle(
@@ -113,7 +113,7 @@ struct EditSheet: View {
           Text(
             "Uses local time. An earlier end passes midnight; equal times cover 24 hours.".localized
           )
-          .font(.callout).foregroundStyle(AirShiftDesign.muted)
+          .airNote()
           Divider()
         }
         Picker("Policy".localized, selection: $policy.mode) {
@@ -123,7 +123,7 @@ struct EditSheet: View {
         case .automatic:
           Text("macOS controls the fan.".localized).foregroundStyle(AirShiftDesign.muted)
         case .minimum, .fixed:
-          TextField("Speed (RPM)".localized, value: $policy.rpm, format: .number.grouping(.never))
+          PolicyNumberField("Speed (RPM)".localized, value: $policy.rpm)
           if policy.mode == .minimum {
             Text(
               "Sets a floor and lets macOS raise fan speed. Requires a writable firmware minimum."
@@ -153,8 +153,8 @@ struct EditSheet: View {
               Text(L10n.text("\(policy.sensor) (unavailable)")).tag(policy.sensor)
             }
           }
-          TextField("Minimum at (°C)".localized, value: $policy.lower, format: .number)
-          TextField("Maximum at (°C)".localized, value: $policy.upper, format: .number)
+          PolicyNumberField("Minimum at (°C)".localized, value: $policy.lower)
+          PolicyNumberField("Maximum at (°C)".localized, value: $policy.upper)
           Text(
             "Speed rises linearly across this range. If the sensor is unavailable, macOS takes over."
               .localized
@@ -162,18 +162,26 @@ struct EditSheet: View {
           .foregroundStyle(AirShiftDesign.muted)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .formStyle(.columns)
+      .textFieldStyle(.roundedBorder)
 
       if let issue {
         Label(issue, systemImage: "exclamationmark.circle").foregroundStyle(AirShiftDesign.busy)
       }
-      HStack {
-        if case .schedule = editor, model.settings.schedules.contains(where: { $0.id == rule.id }) {
+    }
+    .scenePadding()
+    .frame(width: AirShiftDesign.Layout.sheetWidth)
+    .toolbar {
+      if case .schedule = editor, model.settings.schedules.contains(where: { $0.id == rule.id }) {
+        ToolbarItem(placement: .destructiveAction) {
           Button("Delete…".localized, role: .destructive) { confirmingDelete = true }
         }
-        Spacer()
+      }
+      ToolbarItem(placement: .cancellationAction) {
         Button("Cancel".localized, role: .cancel) { dismiss() }
           .keyboardShortcut(.cancelAction)
+      }
+      ToolbarItem(placement: .confirmationAction) {
         Button("Save".localized) {
           switch editor {
           case .fan(let index, _): model.settings.fans[index] = policy
@@ -188,12 +196,11 @@ struct EditSheet: View {
           }
           dismiss()
         }
+        .tint(AirShiftDesign.ink)
         .keyboardShortcut(.defaultAction)
         .disabled(issue != nil)
       }
     }
-    .padding(AirShiftDesign.Layout.inset)
-    .frame(width: AirShiftDesign.Layout.sheetWidth + 2 * AirShiftDesign.Layout.inset)
     .confirmationDialog("Delete this schedule?".localized, isPresented: $confirmingDelete) {
       Button("Delete Schedule".localized, role: .destructive) {
         model.settings.schedules.removeAll { $0.id == rule.id }
@@ -223,6 +230,25 @@ struct EditSheet: View {
     } set: { date in
       let components = Calendar.current.dateComponents([.hour, .minute], from: date)
       minute.wrappedValue = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+  }
+}
+
+private struct PolicyNumberField: View {
+  let title: String
+  @Binding var value: Int
+
+  init(_ title: String, value: Binding<Int>) {
+    self.title = title
+    _value = value
+  }
+
+  var body: some View {
+    LabeledContent(title) {
+      TextField(title, value: $value, format: .number.grouping(.never))
+        .labelsHidden()
+        .multilineTextAlignment(.trailing)
+        .frame(width: AirShiftDesign.Layout.numberFieldWidth)
     }
   }
 }

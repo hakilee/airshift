@@ -66,6 +66,33 @@ struct GlassAction: ViewModifier {
   }
 }
 
+struct RowAction: ViewModifier {
+  @State private var hovering = false
+
+  func body(content: Content) -> some View {
+    content.buttonStyle(ActionStyle(hovering: hovering))
+      .onHover { hovering = $0 }
+  }
+
+  private struct ActionStyle: ButtonStyle {
+    let hovering: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label
+        .font(AirShiftDesign.TypeStyle.action)
+        .lineLimit(1)
+        .underline(hovering && !configuration.isPressed)
+        .padding(.horizontal, AirShiftDesign.Space.related)
+        .frame(
+          minWidth: AirShiftDesign.Layout.rowActionWidth,
+          minHeight: AirShiftDesign.Layout.rowActionHeight
+        )
+        .opacity(configuration.isPressed ? 0.65 : 1)
+        .contentShape(Rectangle())
+    }
+  }
+}
+
 struct CardSurface: ViewModifier {
   @Environment(\.colorSchemeContrast) private var contrast
 

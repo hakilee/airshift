@@ -162,7 +162,15 @@ struct DashboardView: View {
   }
 
   private func link(_ destination: Page) -> some View {
-    Label(destination.rawValue.localized, systemImage: destination.icon)
+    let count =
+      switch destination {
+      case .fans: model.fans.count
+      case .schedules: model.settings.schedules.count
+      case .sensors: model.sensors.count
+      case .settings: 0
+      }
+    return Label(destination.rawValue.localized, systemImage: destination.icon)
+      .badge(count)
       .lineLimit(1)
       .font(page == destination ? AirShiftDesign.TypeStyle.action : AirShiftDesign.TypeStyle.body)
       .padding(.leading, AirShiftDesign.Space.caption)
@@ -218,15 +226,14 @@ struct DashboardView: View {
           let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
           VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
             HStack(alignment: .top, spacing: AirShiftDesign.Space.related) {
-              RowLabel(
-                symbol: "fan",
-                title: fan.name,
-                detail: L10n.text("Default: \(defaultPolicy.summary)")
-              )
+              RowLabel(symbol: "fan", title: fan.name)
               Text("\(fan.rpm.formatted()) RPM")
                 .font(AirShiftDesign.TypeStyle.section.monospacedDigit())
                 .fixedSize()
             }
+            Text(L10n.text("Default: \(defaultPolicy.summary)"))
+              .airNote()
+              .padding(.leading, AirShiftDesign.Layout.icon + AirShiftDesign.Layout.iconGap)
             ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
               .accessibilityLabel("Fan speed compared to maximum".localized)
             HStack(spacing: AirShiftDesign.Space.related) {
@@ -239,10 +246,9 @@ struct DashboardView: View {
               Button {
                 edit = .fan(fan.id, defaultPolicy)
               } label: {
-                Text("Edit…".localized).frame(minWidth: AirShiftDesign.Layout.editLabelWidth)
+                Text("Edit…".localized)
               }
-              .buttonStyle(.bordered)
-              .controlSize(.small)
+              .modifier(RowAction())
               .accessibilityLabel(L10n.text("Edit \(fan.name)"))
             }
             if fan.hardwareMode > 0 {
@@ -321,10 +327,9 @@ struct DashboardView: View {
           Button {
             edit = .schedule(rule)
           } label: {
-            Text("Edit…".localized).frame(minWidth: AirShiftDesign.Layout.editLabelWidth)
+            Text("Edit…".localized)
           }
-          .buttonStyle(.bordered)
-          .controlSize(.small)
+          .modifier(RowAction())
           .accessibilityLabel(L10n.text("Edit \(rule.name)"))
           Toggle(
             L10n.text("Enable \(rule.name)"),
