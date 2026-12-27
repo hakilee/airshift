@@ -2,274 +2,372 @@ import AirShiftCore
 import SwiftUI
 
 struct DashboardView: View {
-    enum Page: String, CaseIterable, Identifiable {
-        case fans = "Fans", schedules = "Schedules", sensors = "Sensors", settings = "Settings"
+  enum Page: String, CaseIterable, Identifiable {
+    case fans = "Fans"
+    case schedules = "Schedules"
+    case sensors = "Sensors"
+    case settings = "Settings"
 
-        var id: Self { self }
-        var icon: String {
-            switch self {
-            case .fans: "fan"
-            case .schedules: "clock"
-            case .sensors: "thermometer.medium"
-            case .settings: "gearshape"
-            }
-        }
+    var id: Self { self }
+    var icon: String {
+      switch self {
+      case .fans: "fan"
+      case .schedules: "clock"
+      case .sensors: "thermometer.medium"
+      case .settings: "gearshape"
+      }
     }
+  }
 
-    @Bindable var model: Dashboard
-    @State private var page: Page = .fans
-    @State private var edit: Editor?
-    @Environment(\.colorScheme) private var colorScheme
+  @Bindable var model: Dashboard
+  @State private var page: Page = .fans
+  @State private var edit: Editor?
+  @AppStorage("sidebarWidth") private var sidebarWidth = AirShiftDesign.Sidebar.defaultWidth
+  @GestureState private var resizeOffset: CGFloat = 0
 
-    var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(page.rawValue).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    if model.authorizing {
-                        ProgressView().controlSize(.small)
-                    } else if model.controlling {
-                        Button("Pause Control", action: model.pause)
-                    } else {
-                        Button("Enable Control…", action: model.enable)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(model.fans.isEmpty || !model.hardwareAvailable)
-                    }
-                }
-                if let error = model.error {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(.callout).foregroundStyle(.orange).accessibilityAddTraits(.updatesFrequently)
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        switch page {
-                        case .fans: fans
-                        case .schedules: schedules
-                        case .sensors: sensors
-                        case .settings: settings
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 2)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+  private var sidebarEdge: CGFloat { AirShiftDesign.Sidebar.width(sidebarWidth + resizeOffset) }
+
+  var body: some View {
+    HStack(spacing: 0) {
+      sidebar
+      VStack(spacing: 0) {
+        PageHeading(title: page.rawValue, subtitle: subtitle) {
+          if page == .schedules {
+            Button("Add Schedule…", systemImage: "plus") { edit = .schedule(Schedule()) }
+              .controlSize(.extraLarge)
+              .buttonBorderShape(.capsule)
+              .modifier(GlassAction(primary: true))
+              .keyboardShortcut("n")
+          }
+          controlAction
+        }
+        .padding(.horizontal, AirShiftDesign.Layout.inset)
+
+        ScrollView {
+          VStack(alignment: .leading, spacing: AirShiftDesign.Layout.cardGap) {
+            if let error = model.error {
+              Label(error, systemImage: "exclamationmark.triangle")
+                .font(AirShiftDesign.TypeStyle.note)
+                .foregroundStyle(AirShiftDesign.alert)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.updatesFrequently)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            switch page {
+            case .fans: fans
+            case .schedules: schedules
+            case .sensors: sensors
+            case .settings: settings
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, AirShiftDesign.Layout.cardGap)
+          .padding([.horizontal, .bottom], AirShiftDesign.Layout.inset)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(item: $edit) { item in
-            EditSheet(editor: item, model: model)
-        }
+        .id(page)
+        .scrollBounceBehavior(.basedOnSize)
+      }
+      .padding(.top, AirShiftDesign.Layout.inset)
+      .foregroundStyle(AirShiftDesign.ink)
     }
+    .overlay(alignment: .leading) {
+      resizeHandle.offset(x: sidebarEdge - AirShiftDesign.Sidebar.inset / 2)
+    }
+    .ignoresSafeArea(.container, edges: .top)
+    .background(AirShiftDesign.canvas)
+    .toolbar {
+      if #available(macOS 26, *) {
+        ToolbarSpacer(.fixed, placement: .navigation)
+      } else {
+        ToolbarItem(placement: .navigation) {
+          Color.clear
+            .frame(width: AirShiftDesign.Sidebar.inset, height: AirShiftDesign.Layout.rule)
+            .accessibilityHidden(true)
+        }
+      }
+    }
+    .toolbarBackground(.hidden, for: .windowToolbar)
+    .sheet(item: $edit) { item in
+      EditSheet(editor: item, model: model)
+    }
+  }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 8) {
-                Image(systemName: "fan.circle.fill").font(.title2)
-                Text("AirShift").font(.headline)
+  @ViewBuilder private var controlAction: some View {
+    if model.authorizing {
+      ProgressView()
+        .controlSize(.small)
+        .accessibilityLabel("Waiting for authorization")
+    } else {
+      Button(
+        model.controlling ? "Pause Control" : "Enable Control…",
+        systemImage: model.controlling ? "pause" : "power"
+      ) {
+        if model.controlling { model.pause() } else { model.enable() }
+      }
+      .controlSize(.extraLarge)
+      .buttonBorderShape(.capsule)
+      .modifier(GlassAction(primary: page != .schedules && !model.controlling))
+      .disabled(!model.controlling && (model.fans.isEmpty || !model.hardwareAvailable))
+    }
+  }
+
+  private var subtitle: String {
+    switch page {
+    case .fans: model.controlling ? "Control enabled" : "Monitoring only"
+    case .schedules: "The first matching schedule wins for each fan."
+    case .sensors: "Temperature readings from this Mac"
+    case .settings: "Menu bar and control preferences"
+    }
+  }
+
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: AirShiftDesign.Sidebar.brandGap) {
+        AirShiftMark()
+        Text("AirShift").font(AirShiftDesign.TypeStyle.section)
+      }
+      .padding(.horizontal, AirShiftDesign.Space.field)
+      .frame(height: AirShiftDesign.Layout.heading, alignment: .bottom)
+      .padding(.vertical, AirShiftDesign.Space.tight)
+
+      GeometryReader { viewport in
+        let occupied =
+          AirShiftDesign.Sidebar.row * CGFloat(Page.allCases.count)
+          + 2 * AirShiftDesign.Sidebar.listInset
+        List(selection: $page) {
+          Group {
+            ForEach(Page.allCases.filter { $0 != .settings }) { destination in
+              link(destination)
             }
-            .padding(.horizontal, 12)
-            List(selection: $page) {
-                ForEach(Page.allCases) { destination in
-                    Label(destination.rawValue, systemImage: destination.icon).tag(destination)
-                }
+            Color.clear
+              .frame(height: max(0, viewport.size.height - occupied))
+              .selectionDisabled()
+              .accessibilityHidden(true)
+            link(.settings)
+          }
+          .listRowInsets(EdgeInsets())
+        }
+        .listStyle(.sidebar)
+        .listItemTint(.monochrome)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, AirShiftDesign.Sidebar.row)
+        .scrollBounceBehavior(.basedOnSize)
+      }
+    }
+    .frame(width: sidebarEdge - AirShiftDesign.Sidebar.inset)
+    .padding(.top, AirShiftDesign.Layout.inset)
+    .background { SidebarSurface().padding(.top, AirShiftDesign.Layout.inset) }
+    .padding([.leading, .bottom], AirShiftDesign.Sidebar.inset)
+  }
+
+  private func link(_ destination: Page) -> some View {
+    Label(destination.rawValue, systemImage: destination.icon)
+      .lineLimit(1)
+      .font(page == destination ? AirShiftDesign.TypeStyle.action : AirShiftDesign.TypeStyle.body)
+      .padding(.leading, AirShiftDesign.Space.caption)
+      .tag(destination)
+      .modifier(SidebarSelection(selected: page == destination))
+  }
+
+  private var resizeHandle: some View {
+    Color.clear
+      .frame(width: AirShiftDesign.Sidebar.inset)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+          .updating($resizeOffset) { value, offset, _ in offset = value.translation.width }
+          .onEnded { value in
+            sidebarWidth = AirShiftDesign.Sidebar.width(sidebarWidth + value.translation.width)
+          }
+      )
+      .accessibilityElement()
+      .accessibilityLabel("Sidebar width")
+      .accessibilityValue("\(Int(sidebarEdge)) pt")
+      .accessibilityAdjustableAction { direction in
+        let step = AirShiftDesign.Space.related
+        sidebarWidth = AirShiftDesign.Sidebar.width(
+          sidebarWidth + (direction == .increment ? step : -step)
+        )
+      }
+      .pointerStyle(.columnResize)
+  }
+
+  private var fans: some View {
+    Group {
+      if model.fans.isEmpty {
+        ContentUnavailableView(
+          model.hardwareAvailable ? "No fans detected" : "Fan data unavailable",
+          systemImage: "fan",
+          description: Text("Available temperature readings are still shown in Sensors.")
+        )
+      }
+      ForEach(model.fans) { fan in
+        let active = model.settings.effective(for: fan.id, at: model.date)
+        let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
+        VStack(alignment: .leading, spacing: AirShiftDesign.Space.row) {
+          HStack(spacing: AirShiftDesign.Space.related) {
+            RowLabel(symbol: "fan", title: fan.name)
+            Text("\(fan.rpm.formatted()) RPM")
+              .font(AirShiftDesign.TypeStyle.section.monospacedDigit())
+          }
+          ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
+            .accessibilityLabel("Fan speed compared to maximum")
+          HStack {
+            Text("Hardware range: \(fan.minimum.formatted())–\(fan.maximum.formatted()) RPM")
+            Spacer()
+            if fan.hardwareMode > 0 { Label("Manual hardware mode", systemImage: "hand.raised") }
+          }
+          .font(AirShiftDesign.TypeStyle.note)
+          .foregroundStyle(AirShiftDesign.muted)
+          Divider()
+          HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
+              Text("Default: \(defaultPolicy.summary)")
+                .font(AirShiftDesign.TypeStyle.note.weight(.medium))
+              if let name = active.rule {
+                Text(
+                  "\(model.controlling ? "Scheduled" : "Matching schedule"): \(name) · \(active.policy.summary)"
+                )
+                .font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.muted)
+              }
+              if let issue = model.results[fan.id] {
+                Text(issue).font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.busy)
+              }
             }
-            .listStyle(.sidebar)
-            .listItemTint(.monochrome)
-            .scrollContentBackground(.hidden)
-            Label(
-                model.controlling ? "Control enabled" : "Monitoring only",
-                systemImage: model.controlling ? "circle.fill" : "circle"
+            Spacer(minLength: AirShiftDesign.Space.field)
+            Button("Edit…") { edit = .fan(fan.id, defaultPolicy) }
+              .accessibilityLabel("Edit \(fan.name)")
+          }
+        }
+        .modifier(CardSurface())
+      }
+    }
+  }
+
+  private var schedules: some View {
+    Group {
+      if model.settings.schedules.isEmpty {
+        ContentUnavailableView(
+          "No schedules",
+          systemImage: "clock",
+          description: Text("Add a rule to change a fan policy by weekday and time.")
+        )
+      }
+      ForEach(Array(model.settings.schedules.enumerated()), id: \.element.id) { index, rule in
+        HStack(spacing: AirShiftDesign.Space.row) {
+          VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
+            RowLabel(
+              symbol: "clock",
+              title: rule.name,
+              detail:
+                "\(rule.daySummary) · \(rule.timeSummary) · \(rule.fan.map { "Fan \($0 + 1)" } ?? "All fans")"
             )
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(model.controlling ? Color.accentColor : Color.secondary)
-            .padding(.horizontal, 12)
-        }
-        .padding(.vertical, 16)
-        .frame(width: 190)
-        .background(colorScheme == .dark ? .white.opacity(0.06) : .black.opacity(0.045),
-                    in: RoundedRectangle(cornerRadius: 20))
-        .padding([.leading, .vertical], 10)
-    }
-
-    private var fans: some View {
-        Group {
-            if model.fans.isEmpty {
-                ContentUnavailableView(
-                    model.hardwareAvailable ? "No fans detected" : "Fan data unavailable",
-                    systemImage: "fan",
-                    description: Text("Available temperature readings are still shown in Sensors."))
+            Text(rule.policy.summary)
+              .font(AirShiftDesign.TypeStyle.note)
+              .padding(.leading, AirShiftDesign.Layout.icon + AirShiftDesign.Layout.iconGap)
+          }
+          ControlGroup {
+            Button {
+              model.settings.schedules.swapAt(index, index - 1)
+            } label: {
+              Image(systemName: "chevron.up")
             }
-            ForEach(model.fans) { fan in
-                let active = model.settings.effective(for: fan.id, at: model.date)
-                let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Label(fan.name, systemImage: "fan").font(.headline)
-                        Spacer()
-                        Text("\(fan.rpm.formatted()) RPM").font(.title2.bold().monospacedDigit())
-                    }
-                    ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
-                        .accessibilityLabel("Fan speed compared to maximum")
-                    HStack {
-                        Text("Hardware range: \(fan.minimum.formatted())–\(fan.maximum.formatted()) RPM")
-                        Spacer()
-                        if fan.hardwareMode > 0 { Label("Manual hardware mode", systemImage: "hand.raised") }
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    Divider()
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Default: \(defaultPolicy.summary)").font(.callout.weight(.medium))
-                            if let name = active.rule {
-                                Text("\(model.controlling ? "Scheduled" : "Matching schedule"): \(name) · \(active.policy.summary)")
-                                    .font(.callout).foregroundStyle(.secondary)
-                            }
-                            if let issue = model.results[fan.id] {
-                                Text(issue).font(.callout).foregroundStyle(.orange)
-                            }
-                        }
-                        Spacer(minLength: 16)
-                        Button("Edit…") { edit = .fan(fan.id, defaultPolicy) }
-                            .accessibilityLabel("Edit \(fan.name)")
-                    }
+            .disabled(index == 0)
+            .help("Move earlier")
+            .accessibilityLabel("Move \(rule.name) earlier")
+            Button {
+              model.settings.schedules.swapAt(index, index + 1)
+            } label: {
+              Image(systemName: "chevron.down")
+            }
+            .disabled(index == model.settings.schedules.count - 1)
+            .help("Move later")
+            .accessibilityLabel("Move \(rule.name) later")
+          }
+          Button("Edit…") { edit = .schedule(rule) }
+            .accessibilityLabel("Edit \(rule.name)")
+          Toggle(
+            "Enable \(rule.name)",
+            isOn: Binding(
+              get: { model.settings.schedules.first { $0.id == rule.id }?.enabled ?? false },
+              set: { value in
+                if let position = model.settings.schedules.firstIndex(where: { $0.id == rule.id }) {
+                  model.settings.schedules[position].enabled = value
                 }
-                .card()
-            }
+              }
+            )
+          )
+          .toggleStyle(.switch)
+          .labelsHidden()
         }
+        .modifier(CardSurface())
+      }
     }
+  }
 
-    private var schedules: some View {
-        Group {
+  private var sensors: some View {
+    Group {
+      if model.sensors.isEmpty {
+        ContentUnavailableView("No sensors available", systemImage: "thermometer.medium")
+      } else {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(model.sensors.enumerated()), id: \.element.id) { index, sensor in
             HStack {
-                Text("The first matching schedule wins for each fan.").foregroundStyle(.secondary)
-                Spacer()
-                Button("Add Schedule…", systemImage: "plus") { edit = .schedule(Schedule()) }
+              RowLabel(symbol: "thermometer.medium", title: sensor.id)
+              Spacer()
+              Text(sensor.degrees, format: .number.precision(.fractionLength(1)))
+                .monospacedDigit()
+              Text("°C").foregroundStyle(AirShiftDesign.muted)
             }
-            if model.settings.schedules.isEmpty {
-                ContentUnavailableView("No schedules", systemImage: "clock",
-                    description: Text("Add a rule to change a fan policy by weekday and time."))
-            }
-            ForEach(Array(model.settings.schedules.enumerated()), id: \.element.id) { index, rule in
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(rule.name).font(.headline)
-                        Text("\(rule.daySummary) · \(rule.timeSummary) · \(rule.fan.map { "Fan \($0 + 1)" } ?? "All fans")")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Text(rule.policy.summary).font(.callout)
-                    }
-                    Spacer()
-                    ControlGroup {
-                        Button {
-                            model.settings.schedules.swapAt(index, index - 1)
-                        } label: {
-                            Image(systemName: "chevron.up")
-                        }
-                        .disabled(index == 0)
-                        .help("Move earlier")
-                        .accessibilityLabel("Move \(rule.name) earlier")
-                        Button {
-                            model.settings.schedules.swapAt(index, index + 1)
-                        } label: {
-                            Image(systemName: "chevron.down")
-                        }
-                        .disabled(index == model.settings.schedules.count - 1)
-                        .help("Move later")
-                        .accessibilityLabel("Move \(rule.name) later")
-                    }
-                    Button("Edit…") { edit = .schedule(rule) }
-                        .accessibilityLabel("Edit \(rule.name)")
-                    Toggle("Enable \(rule.name)", isOn: Binding(
-                        get: { model.settings.schedules.first { $0.id == rule.id }?.enabled ?? false },
-                        set: { value in
-                            if let position = model.settings.schedules.firstIndex(where: { $0.id == rule.id }) {
-                                model.settings.schedules[position].enabled = value
-                            }
-                        }
-                    ))
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                }
-                .card()
-            }
+            .modifier(ListRow(first: index == 0))
+          }
         }
+        .modifier(CardSurface())
+      }
     }
+  }
 
-    private var sensors: some View {
-        Group {
-            if model.sensors.isEmpty {
-                ContentUnavailableView("No sensors available", systemImage: "thermometer.medium")
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(model.sensors) { sensor in
-                        HStack {
-                            Text(sensor.id).font(.system(.body, design: .monospaced))
-                            Spacer()
-                            Text(sensor.degrees, format: .number.precision(.fractionLength(1)))
-                                .monospacedDigit()
-                            Text("°C").foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 8)
-                        if sensor.id != model.sensors.last?.id { Divider() }
-                    }
-                }
-                .card()
-            }
-        }
+  private var settings: some View {
+    VStack(alignment: .leading, spacing: AirShiftDesign.Space.row) {
+      Toggle("Show highest RPM in the menu bar", isOn: $model.settings.showRPM)
+      Divider()
+      Text(
+        "AirShift starts in monitoring mode. Schedules apply while the app is open and control is enabled; pausing or quitting releases AirShift’s overrides."
+      )
+      .font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.muted)
     }
-
-    private var settings: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle("Show highest RPM in the menu bar", isOn: $model.settings.showRPM)
-            Divider()
-            Text("AirShift starts in monitoring mode. Schedules apply while the app is open and control is enabled; pausing or quitting releases AirShift’s overrides.")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-        .card()
-    }
-}
-
-private extension View {
-    func card() -> some View {
-        padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08))
-                    .allowsHitTesting(false)
-            }
-    }
+    .modifier(CardSurface())
+  }
 }
 
 extension Policy {
-    var summary: String {
-        switch mode {
-        case .automatic: mode.title
-        case .fixed, .minimum: "\(mode.title) · \(rpm.formatted()) RPM"
-        case .sensor: "\(sensor) · \(lower)–\(upper) °C"
-        }
+  var summary: String {
+    switch mode {
+    case .automatic: mode.title
+    case .fixed, .minimum: "\(mode.title) · \(rpm.formatted()) RPM"
+    case .sensor: "\(sensor) · \(lower)–\(upper) °C"
     }
+  }
 }
 
 extension Schedule {
-    var daySummary: String {
-        if weekdays.count == 7 { return "Every day" }
-        let days = Calendar.autoupdatingCurrent.shortWeekdaySymbols
-        return days.indices.filter { weekdays.contains($0 + 1) }.map { days[$0] }.joined(separator: ", ")
-    }
+  var daySummary: String {
+    if weekdays.count == 7 { return "Every day" }
+    let days = Calendar.autoupdatingCurrent.shortWeekdaySymbols
+    return days.indices.filter { weekdays.contains($0 + 1) }.map { days[$0] }
+      .joined(separator: ", ")
+  }
 
-    var timeSummary: String {
-        let start = DateComponents(hour: startMinute / 60, minute: startMinute % 60)
-        let end = DateComponents(hour: endMinute / 60, minute: endMinute % 60)
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        let calendar = Calendar.autoupdatingCurrent
-        guard let from = calendar.date(from: start), let to = calendar.date(from: end) else { return "" }
-        let suffix = startMinute == endMinute ? " (+24 h)" : (endMinute < startMinute ? " (+1 day)" : "")
-        return "\(formatter.string(from: from))–\(formatter.string(from: to))\(suffix)"
+  var timeSummary: String {
+    let start = DateComponents(hour: startMinute / 60, minute: startMinute % 60)
+    let end = DateComponents(hour: endMinute / 60, minute: endMinute % 60)
+    let formatter = DateFormatter()
+    formatter.timeStyle = .short
+    let calendar = Calendar.autoupdatingCurrent
+    guard let from = calendar.date(from: start), let to = calendar.date(from: end) else {
+      return ""
     }
+    let suffix =
+      startMinute == endMinute ? " (+24 h)" : (endMinute < startMinute ? " (+1 day)" : "")
+    return "\(formatter.string(from: from))–\(formatter.string(from: to))\(suffix)"
+  }
 }

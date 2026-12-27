@@ -1,14 +1,13 @@
 # AirShift
 
-AirShift is a native macOS fan monitor and scheduler. It shows fan speed and available temperature readings in a DeviceStand-inspired window, with a live RPM readout and quick pause in the menu bar.
+AirShift is a native macOS fan monitor and scheduler. It shows fan speed and available temperature readings with a live RPM readout and quick pause in the menu bar.
 
 ## Build and open
 
-Requires macOS 15 or later and Xcode or the Swift toolchain (Swift 6+).
+Requires macOS 15 or later and Xcode 26 or later.
 
 ```sh
-swift test
-./scripts/build-app.sh
+./scripts/check.sh
 open dist/AirShift.app
 ```
 
