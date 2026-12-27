@@ -9,7 +9,13 @@ stage="$(mktemp -d dist/.build.XXXXXXXX)"
 trap 'rm -rf "$stage"' EXIT
 app="$stage/AirShift.app"
 
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
+xcrun actool "$PWD/Design/AirShift.icon" \
+    --compile "$app/Contents/Resources" --platform macosx --target-device mac \
+    --app-icon AirShift --minimum-deployment-target 15.0 \
+    --output-partial-info-plist "$stage/icon-info.plist" \
+    --output-format human-readable-text --warnings --errors --notices
+install -m 644 Design/AirShift.icon/Assets/{Paper,Ink}.svg "$app/Contents/Resources/"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 755 "$bin/AirShift" "$app/Contents/MacOS/AirShift"
 install -m 755 "$bin/AirShiftHelper" "$app/Contents/Helpers/AirShiftHelper"

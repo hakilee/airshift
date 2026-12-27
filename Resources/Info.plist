@@ -8,6 +8,10 @@
     <string>AirShift</string>
     <key>CFBundleExecutable</key>
     <string>AirShift</string>
+    <key>CFBundleIconFile</key>
+    <string>AirShift</string>
+    <key>CFBundleIconName</key>
+    <string>AirShift</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.hakilee.airshift</string>
     <key>CFBundleName</key>
