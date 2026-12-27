@@ -20,6 +20,8 @@ guard count > 0 else { exit(69) }
 
 var ownership = Array(repeating: FanOwnership(), count: Int(count))
 var frame = FanFrame()
+var rejectedModes = Array<Int32?>(repeating: nil, count: Int(count))
+var restoring = Array(repeating: false, count: Int(count))
 
 while fan_read_exact(socket, &frame, MemoryLayout<FanFrame>.size, 10_000) != 0 {
     var reply = FanReply()
@@ -34,8 +36,24 @@ while fan_read_exact(socket, &frame, MemoryLayout<FanFrame>.size, 10_000) != 0 {
             for index in ownership.indices {
                 let request = fans[index]
                 let reset = !valid || (hot && request.mode != FAN_MINIMUM.rawValue)
-                let result = fan_apply(
-                    smc, Int32(index), reset ? FanRequest() : request, &ownership[index])
+                if reset || rejectedModes[index] != request.mode {
+                    rejectedModes[index] = nil
+                }
+                let result: FanResult
+                if restoring[index] {
+                    let restore = fan_apply(smc, Int32(index), FanRequest(), &ownership[index])
+                    restoring[index] = restore != FAN_OK
+                    result = restore == FAN_OK && rejectedModes[index] != nil ? FAN_REJECTED : restore
+                } else if rejectedModes[index] != nil {
+                    result = FAN_REJECTED
+                } else {
+                    result = fan_apply(
+                        smc, Int32(index), reset ? FanRequest() : request, &ownership[index])
+                    restoring[index] = result == FAN_RESTORE_FAILED
+                    if result == FAN_REJECTED || (restoring[index] && !reset) {
+                        rejectedModes[index] = request.mode
+                    }
+                }
                 results[index] = Int32(
                     hot && request.mode == FAN_FIXED.rawValue && result == FAN_OK
                         ? FAN_THERMAL_LIMIT.rawValue : result.rawValue)
