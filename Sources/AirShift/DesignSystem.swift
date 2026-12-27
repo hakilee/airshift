@@ -56,10 +56,12 @@ enum AirShiftDesign {
     static let sheetWidth: CGFloat = 480
     static let inset = Space.section
     static let heading: CGFloat = 46
+    static let headerActionHeight: CGFloat = 36
     static let rule: CGFloat = 1
     static let row: CGFloat = 56
     static let detailGap = Space.caption
     static let cardGap = Space.field
+    static let fanCardWidth: CGFloat = 285
     static let cardRadius = Space.field
     static let icon = Space.section
     static let menuIcon: CGFloat = 22

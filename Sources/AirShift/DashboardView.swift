@@ -155,7 +155,7 @@ struct DashboardView: View {
     }
     .frame(width: sidebarEdge - AirShiftDesign.Sidebar.inset)
     .padding(.top, AirShiftDesign.Layout.inset)
-    .background { SidebarSurface().padding(.top, AirShiftDesign.Layout.inset) }
+    .background { SidebarSurface().padding(.top, AirShiftDesign.Sidebar.inset) }
     .padding([.leading, .bottom], AirShiftDesign.Sidebar.inset)
   }
 
@@ -200,45 +200,54 @@ struct DashboardView: View {
           description: Text("Available temperature readings are still shown in Sensors.")
         )
       }
-      ForEach(model.fans) { fan in
-        let active = model.settings.effective(for: fan.id, at: model.date)
-        let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
-        VStack(alignment: .leading, spacing: AirShiftDesign.Space.row) {
-          HStack(spacing: AirShiftDesign.Space.related) {
-            RowLabel(symbol: "fan", title: fan.name)
-            Text("\(fan.rpm.formatted()) RPM")
-              .font(AirShiftDesign.TypeStyle.section.monospacedDigit())
-          }
-          ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
-            .accessibilityLabel("Fan speed compared to maximum")
-          HStack {
-            Text("Hardware range: \(fan.minimum.formatted())–\(fan.maximum.formatted()) RPM")
-            Spacer()
-            if fan.hardwareMode > 0 { Label("Manual hardware mode", systemImage: "hand.raised") }
-          }
-          .font(AirShiftDesign.TypeStyle.note)
-          .foregroundStyle(AirShiftDesign.muted)
-          Divider()
-          HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
-              Text("Default: \(defaultPolicy.summary)")
-                .font(AirShiftDesign.TypeStyle.note.weight(.medium))
-              if let name = active.rule {
-                Text(
-                  "\(model.controlling ? "Scheduled" : "Matching schedule"): \(name) · \(active.policy.summary)"
-                )
-                .font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.muted)
-              }
-              if let issue = model.results[fan.id] {
-                Text(issue).font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.busy)
-              }
+      LazyVGrid(
+        columns: [
+          GridItem(
+            .adaptive(minimum: AirShiftDesign.Layout.fanCardWidth),
+            spacing: AirShiftDesign.Layout.cardGap,
+            alignment: .top
+          )
+        ],
+        alignment: .leading,
+        spacing: AirShiftDesign.Layout.cardGap
+      ) {
+        ForEach(model.fans) { fan in
+          let active = model.settings.effective(for: fan.id, at: model.date)
+          let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
+          VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
+            HStack(alignment: .top, spacing: AirShiftDesign.Space.related) {
+              RowLabel(symbol: "fan", title: fan.name, detail: "Default: \(defaultPolicy.summary)")
+              Text("\(fan.rpm.formatted()) RPM")
+                .font(AirShiftDesign.TypeStyle.section.monospacedDigit())
+                .fixedSize()
             }
-            Spacer(minLength: AirShiftDesign.Space.field)
-            Button("Edit…") { edit = .fan(fan.id, defaultPolicy) }
-              .accessibilityLabel("Edit \(fan.name)")
+            ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
+              .accessibilityLabel("Fan speed compared to maximum")
+            HStack(spacing: AirShiftDesign.Space.related) {
+              Text("\(fan.minimum.formatted())–\(fan.maximum.formatted()) RPM")
+                .airNote()
+                .accessibilityLabel("Hardware range: \(fan.minimum) to \(fan.maximum) RPM")
+              Spacer(minLength: 0)
+              Button("Edit…") { edit = .fan(fan.id, defaultPolicy) }
+                .accessibilityLabel("Edit \(fan.name)")
+            }
+            if fan.hardwareMode > 0 {
+              Label("Manual hardware mode", systemImage: "hand.raised")
+                .font(AirShiftDesign.TypeStyle.note)
+                .foregroundStyle(AirShiftDesign.muted)
+            }
+            if let name = active.rule {
+              Text(
+                "\(model.controlling ? "Scheduled" : "Matching schedule"): \(name) · \(active.policy.summary)"
+              )
+              .airNote()
+            }
+            if let issue = model.results[fan.id] {
+              Text(issue).airNote(color: AirShiftDesign.busy)
+            }
           }
+          .modifier(CardSurface())
         }
-        .modifier(CardSurface())
       }
     }
   }

@@ -37,15 +37,31 @@ struct GlassAction: ViewModifier {
 
   func body(content: Content) -> some View {
     if #available(macOS 26, *) {
-      if primary {
-        content.buttonStyle(.glassProminent).tint(AirShiftDesign.ink)
-      } else {
-        content.buttonStyle(.glass)
-      }
+      content.buttonStyle(CapsuleAction(primary: primary))
     } else if primary {
       content.buttonStyle(.borderedProminent).tint(AirShiftDesign.ink)
     } else {
       content.buttonStyle(.bordered)
+    }
+  }
+
+  @available(macOS 26, *)
+  private struct CapsuleAction: ButtonStyle {
+    let primary: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label
+        .font(AirShiftDesign.TypeStyle.action)
+        .padding(.horizontal, AirShiftDesign.Space.field)
+        .frame(minHeight: AirShiftDesign.Layout.headerActionHeight)
+        .contentShape(.capsule)
+        .opacity(isEnabled ? 1 : 0.45)
+        .glassEffect(
+          (primary ? Glass.regular.tint(AirShiftDesign.ink.opacity(0.13)) : .regular)
+            .interactive(isEnabled),
+          in: .capsule
+        )
     }
   }
 }
