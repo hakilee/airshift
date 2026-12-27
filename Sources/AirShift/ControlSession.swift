@@ -72,7 +72,7 @@ actor ControlSession {
         var reply = FanReply()
         guard socket >= 0,
               fan_write_exact(socket, &frame, MemoryLayout<FanFrame>.size) != 0,
-              fan_read_exact(socket, &reply, MemoryLayout<FanReply>.size, 1_500) != 0
+              fan_read_exact(socket, &reply, MemoryLayout<FanReply>.size, 18_000) != 0
         else {
             stop()
             throw Failure.disconnected

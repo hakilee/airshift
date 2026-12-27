@@ -1,9 +1,11 @@
 #include "FanHardware.h"
 #include <IOKit/IOKitLib.h>
 #include <math.h>
+#include <os/log.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 // User-client wire format; sizes and offsets are part of the AppleSMC ABI.
 typedef struct {
@@ -135,9 +137,31 @@ static bool write_number(io_connect_t connection, uint32_t key, float value) {
     } else {
         return false;
     }
+    size_t size = sizeof(output);
+    memset(&output, 0, size);
+    kern_return_t result = IOConnectCallStructMethod(
+        connection, SMC_SELECTOR, &input, sizeof(input), &output, &size);
+    if (result != KERN_SUCCESS || output.result != 0 || size != sizeof(output)) {
+        os_log_error(OS_LOG_DEFAULT, "AirShift SMC write %{public}08x failed: IOKit %{public}08x, SMC %{public}02x",
+                     key, result, output.result);
+        return false;
+    }
+
+    // Firmware can acknowledge a write before its register reflects the new value.
     float actual;
-    return call(connection, &input, &output) && read_key(connection, key, &output)
-        && number(&output, &actual) && fabsf(actual - value) < 1;
+    unsigned consecutive = 0;
+    const unsigned required = input.info.size == 1 && value == 0 ? 5 : 1;
+    for (unsigned attempt = 0; attempt < 20; ++attempt) {
+        if (read_key(connection, key, &output)
+            && number(&output, &actual) && fabsf(actual - value) < 1) {
+            if (++consecutive == required) return true;
+        } else {
+            consecutive = 0;
+        }
+        usleep(40 * 1000);
+    }
+    os_log_error(OS_LOG_DEFAULT, "AirShift SMC write %{public}08x was not confirmed by readback", key);
+    return false;
 }
 
 FanResult fan_apply(uint32_t connection, int index, FanRequest request, FanOwnership *owned) {
@@ -147,7 +171,7 @@ FanResult fan_apply(uint32_t connection, int index, FanRequest request, FanOwner
     uint32_t floor = fan_key(index, 'M', 'n');
     if (owned->mode && request.mode != owned->mode) {
         bool restored = owned->mode == FAN_FIXED
-            ? manual && (mode.bytes[0] == 0 || write_number(connection, manual, 0))
+            ? manual && write_number(connection, manual, 0)
             : write_number(connection, floor, owned->baseline);
         if (!restored) return FAN_RESTORE_FAILED;
         owned->mode = FAN_AUTO;

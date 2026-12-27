@@ -112,6 +112,7 @@ final class Dashboard {
     func pause() {
         generation += 1
         let token = generation
+        let hadControl = controlling
         controlling = false
         authorizationTask?.cancel()
         results.removeAll()
@@ -125,6 +126,8 @@ final class Dashboard {
             authorizing = false
             if reply?.contains(Int32(FAN_RESTORE_FAILED.rawValue)) == true {
                 error = "A fan did not accept the automatic reset. The helper is retrying."
+            } else if hadControl && reply == nil {
+                error = "Could not confirm automatic control. Check the hardware modes below."
             }
         }
     }
