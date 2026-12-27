@@ -39,9 +39,9 @@ struct GlassAction: ViewModifier {
     if #available(macOS 26, *) {
       content.buttonStyle(CapsuleAction(primary: primary))
     } else if primary {
-      content.buttonStyle(.borderedProminent).tint(AirShiftDesign.ink)
+      content.buttonStyle(.borderedProminent).tint(AirShiftDesign.ink).controlSize(.large)
     } else {
-      content.buttonStyle(.bordered)
+      content.buttonStyle(.bordered).controlSize(.large)
     }
   }
 
@@ -52,8 +52,8 @@ struct GlassAction: ViewModifier {
 
     func makeBody(configuration: Configuration) -> some View {
       configuration.label
-        .font(AirShiftDesign.TypeStyle.action)
-        .padding(.horizontal, AirShiftDesign.Space.field)
+        .font(AirShiftDesign.TypeStyle.label)
+        .padding(.horizontal, AirShiftDesign.Space.row)
         .frame(minHeight: AirShiftDesign.Layout.headerActionHeight)
         .contentShape(.capsule)
         .opacity(isEnabled ? 1 : 0.45)
@@ -82,24 +82,6 @@ struct CardSurface: ViewModifier {
           lineWidth: AirShiftDesign.Layout.rule
         )
         .allowsHitTesting(false)
-      }
-  }
-}
-
-struct ListRow: ViewModifier {
-  let first: Bool
-
-  func body(content: Content) -> some View {
-    content
-      .frame(minHeight: AirShiftDesign.Layout.row)
-      .overlay(alignment: .top) {
-        if !first {
-          AirShiftDesign.hairline
-            .opacity(0.6)
-            .frame(height: AirShiftDesign.Layout.rule)
-            .padding(.leading, AirShiftDesign.Layout.icon + AirShiftDesign.Layout.iconGap)
-            .allowsHitTesting(false)
-        }
       }
   }
 }

@@ -8,10 +8,12 @@ actor ControlSession {
 
     var errorDescription: String? {
       switch self {
-      case .missingHelper: "Open the packaged AirShift.app to enable fan control."
-      case .socket: "Could not open a private channel for fan control."
-      case .authorization: "Administrator approval was canceled or the helper could not start."
-      case .disconnected: "The fan control helper disconnected. Automatic control was requested."
+      case .missingHelper: "Open the packaged AirShift.app to enable fan control.".localized
+      case .socket: "Could not open a private channel for fan control.".localized
+      case .authorization:
+        "Administrator approval was canceled or the helper could not start.".localized
+      case .disconnected:
+        "The fan control helper disconnected. Automatic control was requested.".localized
       }
     }
   }
@@ -41,10 +43,12 @@ actor ControlSession {
       "-e",
       """
       on run argv
-        do shell script ((quoted form of item 1 of argv) & " " & (quoted form of item 2 of argv) & " " & (quoted form of item 3 of argv)) with prompt "AirShift needs administrator approval to control your Mac's fans until you pause control or quit." with administrator privileges
+        do shell script ((quoted form of item 1 of argv) & " " & (quoted form of item 2 of argv) & " " & (quoted form of item 3 of argv)) with prompt (item 4 of argv) with administrator privileges
       end run
       """,
       helper, path, String(getuid()),
+      "AirShift needs administrator approval to control your Mac's fans until you pause control or quit."
+        .localized,
     ]
     authorization.standardOutput = FileHandle.nullDevice
     authorization.standardError = FileHandle.nullDevice

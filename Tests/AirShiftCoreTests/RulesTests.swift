@@ -63,3 +63,24 @@ import Testing
   let restored = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
   #expect(restored == settings)
 }
+
+@Test func timelineUsesFanScopePriorityAndOvernightCarry() {
+  var settings = Settings()
+  var priority = Schedule()
+  priority.fan = 0
+  priority.weekdays = [2]
+  priority.startMinute = 60
+  priority.endMinute = 120
+  var overnight = Schedule()
+  overnight.weekdays = [1]
+  overnight.startMinute = 1320
+  overnight.endMinute = 180
+  var disabled = Schedule()
+  disabled.enabled = false
+  settings.schedules = [disabled, priority, overnight]
+  let monday = settings.scheduleBlocks(for: 0, weekday: 2)
+  #expect(monday.map(\.minutes) == [0..<60, 60..<120, 120..<180])
+  #expect(monday.map(\.rule.id) == [overnight.id, priority.id, overnight.id])
+  #expect(settings.scheduleBlocks(for: 1, weekday: 2).map(\.minutes) == [0..<180])
+  #expect(settings.scheduleBlocks(for: 0, weekday: 1).map(\.minutes) == [1320..<1440])
+}

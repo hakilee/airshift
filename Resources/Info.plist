@@ -14,6 +14,11 @@
     <string>AirShift</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.hakilee.airshift</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ko</string>
+    </array>
     <key>CFBundleName</key>
     <string>AirShift</string>
     <key>CFBundlePackageType</key>

@@ -12,12 +12,56 @@ struct Fan: Identifiable {
   let hardwareMode: Int
   let supportsMinimum: Bool
 
-  var name: String { "Fan \(id + 1)" }
+  var name: String { L10n.text("Fan \(id + 1)") }
 }
 
 struct Sensor: Identifiable {
+  enum Component: String, CaseIterable, Identifiable {
+    case cpu = "CPU"
+    case gpu = "GPU"
+    case memory = "Memory"
+    case battery = "Battery"
+    case other = "Other sensors"
+
+    var id: Self { self }
+
+    var symbol: String {
+      switch self {
+      case .cpu: "cpu"
+      case .gpu: "square.stack.3d.up"
+      case .memory: "memorychip"
+      case .battery: "battery.100percent"
+      case .other: "thermometer.medium"
+      }
+    }
+  }
+
   let id: String
   let degrees: Double
+
+  var component: Component {
+    switch id {
+    case "Tp01", "Tp05", "Tp09", "Tp0D", "Tp0X", "Tp0b", "TC0P", "TC0D": .cpu
+    case "Tg05", "Tg0D", "Tg0j", "TG0P": .gpu
+    case "Tm02", "Tm06": .memory
+    case "TB0T": .battery
+    default: .other
+    }
+  }
+
+  var location: String? {
+    switch id {
+    case "TC0P", "TG0P": "Proximity".localized
+    case "TC0D": "Diode".localized
+    case "TB0T": "Hotspot".localized
+    default: nil
+    }
+  }
+
+  var pickerTitle: String {
+    guard component != .other else { return id }
+    return [component.rawValue.localized, location, id].compactMap { $0 }.joined(separator: " · ")
+  }
 }
 
 struct Monitor {
@@ -134,9 +178,9 @@ final class Dashboard {
       guard token == generation else { return }
       authorizing = false
       if reply?.contains(Int32(FAN_RESTORE_FAILED.rawValue)) == true {
-        error = "A fan did not accept the automatic reset. The helper is retrying."
+        error = "A fan did not accept the automatic reset. The helper is retrying.".localized
       } else if hadControl && reply == nil {
-        error = "Could not confirm automatic control. Check the hardware modes below."
+        error = "Could not confirm automatic control. Check the hardware modes below.".localized
       }
     }
   }
@@ -157,7 +201,7 @@ final class Dashboard {
         let policy = settings.effective(for: fan.id, at: date).policy
         guard policy.mode != .automatic else { continue }
         if policy.mode == .minimum && !fan.supportsMinimum {
-          issues[fan.id] = "This Mac does not expose a writable automatic minimum."
+          issues[fan.id] = "This Mac does not expose a writable automatic minimum.".localized
           continue
         }
         let sensor = sensors.first { $0.id == policy.sensor }
@@ -168,11 +212,11 @@ final class Dashboard {
             maximum: fan.maximum
           )
         else {
-          issues[fan.id] = "Sensor unavailable or curve invalid; using automatic."
+          issues[fan.id] = "Sensor unavailable or curve invalid; using automatic.".localized
           continue
         }
         guard let rpm = Int32(exactly: target) else {
-          issues[fan.id] = "RPM is outside this fan's hardware range."
+          issues[fan.id] = "RPM is outside this fan's hardware range.".localized
           continue
         }
         let mode = policy.mode == .minimum ? FAN_MINIMUM : FAN_FIXED
@@ -186,16 +230,18 @@ final class Dashboard {
         switch reply[fan.id] {
         case Int32(FAN_OK.rawValue): break
         case Int32(FAN_UNAVAILABLE.rawValue):
-          issues[fan.id] = "This firmware does not support the requested control."
+          issues[fan.id] = "This firmware does not support the requested control.".localized
         case Int32(FAN_IN_USE.rawValue):
-          issues[fan.id] = "Another fan controller is active. Return that fan to automatic first."
+          issues[fan.id] =
+            "Another fan controller is active. Return that fan to automatic first.".localized
         case Int32(FAN_OUT_OF_RANGE.rawValue):
-          issues[fan.id] = "RPM is outside this fan's hardware range."
+          issues[fan.id] = "RPM is outside this fan's hardware range.".localized
         case Int32(FAN_RESTORE_FAILED.rawValue):
-          issues[fan.id] = "The fan did not accept the automatic reset."
+          issues[fan.id] = "The fan did not accept the automatic reset.".localized
         case Int32(FAN_THERMAL_LIMIT.rawValue):
-          issues[fan.id] = "High thermal pressure; using automatic."
-        default: issues[fan.id] = "The fan rejected the requested setting; using automatic."
+          issues[fan.id] = "High thermal pressure; using automatic.".localized
+        default:
+          issues[fan.id] = "The fan rejected the requested setting; using automatic.".localized
         }
       }
       results = issues

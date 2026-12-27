@@ -16,6 +16,7 @@ xcrun actool "$PWD/Design/AirShift.icon" \
     --output-partial-info-plist "$stage/icon-info.plist" \
     --output-format human-readable-text --warnings --errors --notices
 install -m 644 Design/AirShift.icon/Assets/{Paper,Ink}.svg "$app/Contents/Resources/"
+ditto "$bin/AirShift_AirShift.bundle" "$app/Contents/Resources/AirShift_AirShift.bundle"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 755 "$bin/AirShift" "$app/Contents/MacOS/AirShift"
 install -m 755 "$bin/AirShiftHelper" "$app/Contents/Helpers/AirShiftHelper"
