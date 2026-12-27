@@ -31,13 +31,16 @@ struct DashboardView: View {
     HStack(spacing: 0) {
       sidebar
       VStack(spacing: 0) {
-        PageHeading(title: page.rawValue, subtitle: subtitle) {
+        PageHeading(title: page.rawValue.localized, subtitle: subtitle) {
           if page == .schedules {
-            Button("Add Schedule…", systemImage: "plus") { edit = .schedule(Schedule()) }
-              .controlSize(.extraLarge)
-              .buttonBorderShape(.capsule)
-              .modifier(GlassAction(primary: true))
-              .keyboardShortcut("n")
+            Button("Add Schedule…".localized, systemImage: "plus") {
+              var rule = Schedule()
+              rule.name = "New schedule".localized
+              edit = .schedule(rule)
+            }
+            .buttonBorderShape(.capsule)
+            .modifier(GlassAction(primary: true))
+            .keyboardShortcut("n")
           }
           controlAction
         }
@@ -95,15 +98,14 @@ struct DashboardView: View {
     if model.authorizing {
       ProgressView()
         .controlSize(.small)
-        .accessibilityLabel("Waiting for authorization")
+        .accessibilityLabel("Waiting for authorization".localized)
     } else {
       Button(
-        model.controlling ? "Pause Control" : "Enable Control…",
+        model.controlling ? "Pause Control".localized : "Enable Control…".localized,
         systemImage: model.controlling ? "pause" : "power"
       ) {
         if model.controlling { model.pause() } else { model.enable() }
       }
-      .controlSize(.extraLarge)
       .buttonBorderShape(.capsule)
       .modifier(GlassAction(primary: page != .schedules && !model.controlling))
       .disabled(!model.controlling && (model.fans.isEmpty || !model.hardwareAvailable))
@@ -112,10 +114,10 @@ struct DashboardView: View {
 
   private var subtitle: String {
     switch page {
-    case .fans: model.controlling ? "Control enabled" : "Monitoring only"
-    case .schedules: "The first matching schedule wins for each fan."
-    case .sensors: "Temperature readings from this Mac"
-    case .settings: "Menu bar and control preferences"
+    case .fans: model.controlling ? "Control enabled".localized : "Monitoring only".localized
+    case .schedules: "The first matching schedule wins for each fan.".localized
+    case .sensors: "Temperature readings from this Mac".localized
+    case .settings: "Menu bar and control preferences".localized
     }
   }
 
@@ -160,7 +162,7 @@ struct DashboardView: View {
   }
 
   private func link(_ destination: Page) -> some View {
-    Label(destination.rawValue, systemImage: destination.icon)
+    Label(destination.rawValue.localized, systemImage: destination.icon)
       .lineLimit(1)
       .font(page == destination ? AirShiftDesign.TypeStyle.action : AirShiftDesign.TypeStyle.body)
       .padding(.leading, AirShiftDesign.Space.caption)
@@ -180,7 +182,7 @@ struct DashboardView: View {
           }
       )
       .accessibilityElement()
-      .accessibilityLabel("Sidebar width")
+      .accessibilityLabel("Sidebar width".localized)
       .accessibilityValue("\(Int(sidebarEdge)) pt")
       .accessibilityAdjustableAction { direction in
         let step = AirShiftDesign.Space.related
@@ -195,9 +197,9 @@ struct DashboardView: View {
     Group {
       if model.fans.isEmpty {
         ContentUnavailableView(
-          model.hardwareAvailable ? "No fans detected" : "Fan data unavailable",
+          model.hardwareAvailable ? "No fans detected".localized : "Fan data unavailable".localized,
           systemImage: "fan",
-          description: Text("Available temperature readings are still shown in Sensors.")
+          description: Text("Available temperature readings are still shown in Sensors.".localized)
         )
       }
       LazyVGrid(
@@ -216,29 +218,43 @@ struct DashboardView: View {
           let defaultPolicy = model.settings.fans[fan.id] ?? Policy()
           VStack(alignment: .leading, spacing: AirShiftDesign.Space.tight) {
             HStack(alignment: .top, spacing: AirShiftDesign.Space.related) {
-              RowLabel(symbol: "fan", title: fan.name, detail: "Default: \(defaultPolicy.summary)")
+              RowLabel(
+                symbol: "fan",
+                title: fan.name,
+                detail: L10n.text("Default: \(defaultPolicy.summary)")
+              )
               Text("\(fan.rpm.formatted()) RPM")
                 .font(AirShiftDesign.TypeStyle.section.monospacedDigit())
                 .fixedSize()
             }
             ProgressView(value: Double(fan.rpm), total: Double(max(fan.rpm, fan.maximum)))
-              .accessibilityLabel("Fan speed compared to maximum")
+              .accessibilityLabel("Fan speed compared to maximum".localized)
             HStack(spacing: AirShiftDesign.Space.related) {
               Text("\(fan.minimum.formatted())–\(fan.maximum.formatted()) RPM")
                 .airNote()
-                .accessibilityLabel("Hardware range: \(fan.minimum) to \(fan.maximum) RPM")
+                .accessibilityLabel(
+                  L10n.text("Hardware range: \(fan.minimum) to \(fan.maximum) RPM")
+                )
               Spacer(minLength: 0)
-              Button("Edit…") { edit = .fan(fan.id, defaultPolicy) }
-                .accessibilityLabel("Edit \(fan.name)")
+              Button {
+                edit = .fan(fan.id, defaultPolicy)
+              } label: {
+                Text("Edit…".localized).frame(minWidth: AirShiftDesign.Layout.editLabelWidth)
+              }
+              .buttonStyle(.bordered)
+              .controlSize(.small)
+              .accessibilityLabel(L10n.text("Edit \(fan.name)"))
             }
             if fan.hardwareMode > 0 {
-              Label("Manual hardware mode", systemImage: "hand.raised")
+              Label("Manual hardware mode".localized, systemImage: "hand.raised")
                 .font(AirShiftDesign.TypeStyle.note)
                 .foregroundStyle(AirShiftDesign.muted)
             }
             if let name = active.rule {
               Text(
-                "\(model.controlling ? "Scheduled" : "Matching schedule"): \(name) · \(active.policy.summary)"
+                model.controlling
+                  ? L10n.text("Scheduled: \(name) · \(active.policy.summary)")
+                  : L10n.text("Matching schedule: \(name) · \(active.policy.summary)")
               )
               .airNote()
             }
@@ -256,10 +272,18 @@ struct DashboardView: View {
     Group {
       if model.settings.schedules.isEmpty {
         ContentUnavailableView(
-          "No schedules",
+          "No schedules".localized,
           systemImage: "clock",
-          description: Text("Add a rule to change a fan policy by weekday and time.")
+          description: Text("Add a rule to change a fan policy by weekday and time.".localized)
         )
+      }
+      if !model.settings.schedules.isEmpty {
+        WeeklyTimeline(
+          settings: model.settings,
+          fanIDs: Array(Set(model.fans.map(\.id) + model.settings.schedules.compactMap(\.fan)))
+            .sorted(),
+          now: model.date
+        ) { edit = .schedule($0) }
       }
       ForEach(Array(model.settings.schedules.enumerated()), id: \.element.id) { index, rule in
         HStack(spacing: AirShiftDesign.Space.row) {
@@ -268,7 +292,7 @@ struct DashboardView: View {
               symbol: "clock",
               title: rule.name,
               detail:
-                "\(rule.daySummary) · \(rule.timeSummary) · \(rule.fan.map { "Fan \($0 + 1)" } ?? "All fans")"
+                "\(rule.daySummary) · \(rule.timeSummary) · \(rule.fan.map { L10n.text("Fan \($0 + 1)") } ?? "All fans".localized)"
             )
             Text(rule.policy.summary)
               .font(AirShiftDesign.TypeStyle.note)
@@ -281,21 +305,29 @@ struct DashboardView: View {
               Image(systemName: "chevron.up")
             }
             .disabled(index == 0)
-            .help("Move earlier")
-            .accessibilityLabel("Move \(rule.name) earlier")
+            .help("Move earlier".localized)
+            .accessibilityLabel(L10n.text("Move \(rule.name) earlier"))
             Button {
               model.settings.schedules.swapAt(index, index + 1)
             } label: {
               Image(systemName: "chevron.down")
             }
             .disabled(index == model.settings.schedules.count - 1)
-            .help("Move later")
-            .accessibilityLabel("Move \(rule.name) later")
+            .help("Move later".localized)
+            .accessibilityLabel(L10n.text("Move \(rule.name) later"))
           }
-          Button("Edit…") { edit = .schedule(rule) }
-            .accessibilityLabel("Edit \(rule.name)")
+          .controlSize(.small)
+          .fixedSize()
+          Button {
+            edit = .schedule(rule)
+          } label: {
+            Text("Edit…".localized).frame(minWidth: AirShiftDesign.Layout.editLabelWidth)
+          }
+          .buttonStyle(.bordered)
+          .controlSize(.small)
+          .accessibilityLabel(L10n.text("Edit \(rule.name)"))
           Toggle(
-            "Enable \(rule.name)",
+            L10n.text("Enable \(rule.name)"),
             isOn: Binding(
               get: { model.settings.schedules.first { $0.id == rule.id }?.enabled ?? false },
               set: { value in
@@ -316,31 +348,59 @@ struct DashboardView: View {
   private var sensors: some View {
     Group {
       if model.sensors.isEmpty {
-        ContentUnavailableView("No sensors available", systemImage: "thermometer.medium")
+        ContentUnavailableView("No sensors available".localized, systemImage: "thermometer.medium")
       } else {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(model.sensors.enumerated()), id: \.element.id) { index, sensor in
-            HStack {
-              RowLabel(symbol: "thermometer.medium", title: sensor.id)
-              Spacer()
-              Text(sensor.degrees, format: .number.precision(.fractionLength(1)))
-                .monospacedDigit()
-              Text("°C").foregroundStyle(AirShiftDesign.muted)
+        ForEach(Sensor.Component.allCases) { component in
+          let readings = model.sensors.filter { $0.component == component }
+          if !readings.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+              HStack(spacing: AirShiftDesign.Layout.iconGap) {
+                Image(systemName: component.symbol)
+                  .font(AirShiftDesign.TypeStyle.rowSymbol)
+                  .frame(width: AirShiftDesign.Layout.icon)
+                  .foregroundStyle(AirShiftDesign.muted)
+                  .accessibilityHidden(true)
+                Text(component.rawValue.localized)
+                  .airHeading(.h2, font: AirShiftDesign.TypeStyle.section)
+              }
+              .frame(minHeight: AirShiftDesign.Layout.sensorHeaderHeight)
+
+              ForEach(readings) { sensor in
+                HStack(spacing: AirShiftDesign.Space.related) {
+                  if let location = sensor.location {
+                    Text(location).font(AirShiftDesign.TypeStyle.label)
+                  }
+                  Text(sensor.id).font(.system(.callout, design: .monospaced))
+                    .foregroundStyle(AirShiftDesign.muted)
+                  Spacer(minLength: 0)
+                  Text(sensor.degrees, format: .number.precision(.fractionLength(1)))
+                    .monospacedDigit()
+                  Text("°C").foregroundStyle(AirShiftDesign.muted)
+                }
+                .frame(minHeight: AirShiftDesign.Layout.sensorRowHeight)
+                .padding(.leading, AirShiftDesign.Layout.icon + AirShiftDesign.Layout.iconGap)
+                .overlay(alignment: .topLeading) {
+                  if sensor.id != readings.first?.id {
+                    Divider()
+                  }
+                }
+                .accessibilityElement(children: .combine)
+              }
             }
-            .modifier(ListRow(first: index == 0))
+            .modifier(CardSurface())
           }
         }
-        .modifier(CardSurface())
       }
     }
   }
 
   private var settings: some View {
     VStack(alignment: .leading, spacing: AirShiftDesign.Space.row) {
-      Toggle("Show highest RPM in the menu bar", isOn: $model.settings.showRPM)
+      Toggle("Show highest RPM in the menu bar".localized, isOn: $model.settings.showRPM)
       Divider()
       Text(
         "AirShift starts in monitoring mode. Schedules apply while the app is open and control is enabled; pausing or quitting releases AirShift’s overrides."
+          .localized
       )
       .font(AirShiftDesign.TypeStyle.note).foregroundStyle(AirShiftDesign.muted)
     }
@@ -360,7 +420,7 @@ extension Policy {
 
 extension Schedule {
   var daySummary: String {
-    if weekdays.count == 7 { return "Every day" }
+    if weekdays.count == 7 { return "Every day".localized }
     let days = Calendar.autoupdatingCurrent.shortWeekdaySymbols
     return days.indices.filter { weekdays.contains($0 + 1) }.map { days[$0] }
       .joined(separator: ", ")
@@ -376,7 +436,8 @@ extension Schedule {
       return ""
     }
     let suffix =
-      startMinute == endMinute ? " (+24 h)" : (endMinute < startMinute ? " (+1 day)" : "")
+      startMinute == endMinute
+      ? " (+24 h)".localized : (endMinute < startMinute ? " (+1 day)".localized : "")
     return "\(formatter.string(from: from))–\(formatter.string(from: to))\(suffix)"
   }
 }

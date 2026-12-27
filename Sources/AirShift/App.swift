@@ -17,22 +17,22 @@ struct AirShift: App {
     .windowToolbarStyle(.unified(showsTitle: false))
 
     MenuBarExtra {
-      Button("Open AirShift") {
+      Button("Open AirShift".localized) {
         openWindow(id: "dashboard")
         NSApp.activate()
       }
       .keyboardShortcut("1")
       Divider()
-      if dashboard.fans.isEmpty { Text("No fan data") }
+      if dashboard.fans.isEmpty { Text("No fan data".localized) }
       ForEach(dashboard.fans) { fan in Text("\(fan.name): \(fan.rpm) RPM") }
       Divider()
       if dashboard.controlling {
-        Button("Pause rules and use Automatic", action: dashboard.pause)
+        Button("Pause rules and use Automatic".localized, action: dashboard.pause)
       } else {
-        Button("Enable fan control", action: dashboard.enable)
+        Button("Enable fan control".localized, action: dashboard.enable)
           .disabled(dashboard.authorizing || dashboard.fans.isEmpty)
       }
-      Button("Quit AirShift") { NSApp.terminate(nil) }
+      Button("Quit AirShift".localized) { NSApp.terminate(nil) }
         .keyboardShortcut("q")
     } label: {
       HStack(spacing: AirShiftDesign.Space.tight) {

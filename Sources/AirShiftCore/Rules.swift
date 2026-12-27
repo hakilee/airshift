@@ -3,15 +3,6 @@ import Foundation
 public enum Mode: String, CaseIterable, Codable, Identifiable, Sendable {
   case automatic, minimum, fixed, sensor
   public var id: Self { self }
-
-  public var title: String {
-    switch self {
-    case .automatic: "Automatic"
-    case .minimum: "Minimum RPM"
-    case .fixed: "Fixed RPM"
-    case .sensor: "Temperature curve"
-    }
-  }
 }
 
 public struct Policy: Codable, Equatable, Sendable {
@@ -80,13 +71,41 @@ public struct Settings: Codable, Equatable, Sendable {
   {
     let time = calendar.dateComponents([.weekday, .hour, .minute], from: date)
     if let weekday = time.weekday, let hour = time.hour, let minute = time.minute,
-      let match = schedules.first(where: {
-        ($0.fan == nil || $0.fan == fan)
-          && $0.contains(weekday: weekday, minute: hour * 60 + minute)
-      })
+      let match = applicableSchedules(for: fan)
+        .first(where: {
+          $0.contains(weekday: weekday, minute: hour * 60 + minute)
+        })
     {
       return (match.policy, match.name)
     }
     return (fans[fan] ?? Policy(), nil)
+  }
+
+  public struct ScheduleBlock: Identifiable, Equatable, Sendable {
+    public let rule: Schedule
+    public let minutes: Range<Int>
+    public var id: Int { minutes.lowerBound }
+  }
+
+  public func scheduleBlocks(for fan: Int, weekday: Int) -> [ScheduleBlock] {
+    let rules = applicableSchedules(for: fan)
+    let edges = Set([0, 1440] + rules.flatMap { [$0.startMinute, $0.endMinute] })
+      .filter { (0...1440).contains($0) }.sorted()
+    var blocks: [ScheduleBlock] = []
+    for (start, end) in zip(edges, edges.dropFirst()) {
+      guard let rule = rules.first(where: { $0.contains(weekday: weekday, minute: start) })
+      else { continue }
+
+      if let last = blocks.last, last.rule.id == rule.id, last.minutes.upperBound == start {
+        blocks[blocks.count - 1] = ScheduleBlock(rule: rule, minutes: last.minutes.lowerBound..<end)
+      } else {
+        blocks.append(ScheduleBlock(rule: rule, minutes: start..<end))
+      }
+    }
+    return blocks
+  }
+
+  private func applicableSchedules(for fan: Int) -> [Schedule] {
+    schedules.filter { $0.enabled && ($0.fan == nil || $0.fan == fan) }
   }
 }

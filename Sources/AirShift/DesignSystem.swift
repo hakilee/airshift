@@ -8,7 +8,8 @@ enum AirShiftDesign {
   static let navigation = neutral(0xF1, 0x26)
   static let ink = neutral(0x14, 0xF7)
   static let muted = neutral(0x68, 0xB7)
-  static let hairline = neutral(0xE4, 0x3B)
+  static let fixed = adaptive(0x245B9D, 0xA3C7FF)
+  static let minimum = adaptive(0x176B68, 0x7AD7CF)
   static let busy = adaptive(0x95500F, 0xF6B775)
   static let alert = adaptive(0xAE342B, 0xFF9A90)
 
@@ -56,9 +57,11 @@ enum AirShiftDesign {
     static let sheetWidth: CGFloat = 480
     static let inset = Space.section
     static let heading: CGFloat = 46
-    static let headerActionHeight: CGFloat = 36
+    static let headerActionHeight: CGFloat = 32
+    static let editLabelWidth: CGFloat = 37
+    static let sensorHeaderHeight: CGFloat = 34
+    static let sensorRowHeight: CGFloat = 30
     static let rule: CGFloat = 1
-    static let row: CGFloat = 56
     static let detailGap = Space.caption
     static let cardGap = Space.field
     static let fanCardWidth: CGFloat = 285
@@ -66,7 +69,6 @@ enum AirShiftDesign {
     static let icon = Space.section
     static let menuIcon: CGFloat = 22
     static let iconGap = Space.row
-    static let action: CGFloat = 56
   }
 
   enum Sidebar {
