@@ -1,8 +1,18 @@
 import Foundation
 
 public enum Mode: String, CaseIterable, Codable, Identifiable, Sendable {
-  case automatic, minimum, fixed, sensor
+  case automatic, minimum, smart, fixed, sensor
   public var id: Self { self }
+}
+
+public struct CurvePoint: Codable, Equatable, Sendable {
+  public var temperature: Int
+  public var rpm: Int
+
+  public init(_ temperature: Int, _ rpm: Int) {
+    self.temperature = temperature
+    self.rpm = rpm
+  }
 }
 
 public struct Policy: Codable, Equatable, Sendable {
@@ -11,6 +21,26 @@ public struct Policy: Codable, Equatable, Sendable {
   public var sensor = "Tp09"
   public var lower = 55
   public var upper = 80
+  public var points: [CurvePoint]?
+  public var startRPM: Int?
+  public var automaticBelow: Bool?
+
+  public func curve(minimum: Int, maximum: Int) -> [CurvePoint] {
+    [CurvePoint(lower, mode == .smart ? rpm : startRPM ?? minimum)]
+      + (points ?? []) + [CurvePoint(upper, maximum)]
+  }
+
+  public func validCurve(minimum: Int, maximum: Int) -> Bool {
+    guard minimum >= 0, maximum <= 20000, minimum < maximum,
+      (0...100).contains(lower), (1...105).contains(upper)
+    else { return false }
+    let values = curve(minimum: minimum, maximum: maximum)
+    return values[0].rpm >= minimum
+      && zip(values, values.dropFirst())
+        .allSatisfy {
+          $0.temperature < $1.temperature && $0.rpm <= $1.rpm
+        }
+  }
 
   public init(mode: Mode = .automatic, rpm: Int = 2500) {
     self.mode = mode
@@ -23,13 +53,46 @@ public struct Policy: Codable, Equatable, Sendable {
       return nil
     case .minimum, .fixed:
       return rpm
-    case .sensor:
-      guard let temperature, temperature.isFinite, (0...100).contains(lower),
-        (1...105).contains(upper), upper > lower, maximum > minimum
+    case .sensor, .smart:
+      guard let temperature, temperature.isFinite, validCurve(minimum: minimum, maximum: maximum)
       else { return nil }
-      let fraction = (temperature - Double(lower)) / Double(upper - lower)
-      return minimum + Int((Double(maximum - minimum) * min(1, max(0, fraction))).rounded())
+      let values = curve(minimum: minimum, maximum: maximum)
+      if temperature < Double(lower) {
+        return mode == .sensor && automaticBelow == true ? nil : values[0].rpm
+      }
+      for (left, right) in zip(values, values.dropFirst())
+      where temperature < Double(right.temperature) {
+        let fraction =
+          (temperature - Double(left.temperature)) / Double(right.temperature - left.temperature)
+        return left.rpm + Int((Double(right.rpm - left.rpm) * fraction).rounded())
+      }
+      return maximum
     }
+  }
+}
+
+public struct CurveControl: Sendable {
+  private var previous: Policy?
+  private var heldTemperature: Double?
+
+  public init() {}
+
+  public mutating func target(for policy: Policy, temperature: Double?, minimum: Int, maximum: Int)
+    -> Int?
+  {
+    guard policy.mode == .sensor || policy.mode == .smart,
+      let temperature, temperature.isFinite,
+      policy.validCurve(minimum: minimum, maximum: maximum)
+    else {
+      self = CurveControl()
+      return nil
+    }
+    // Speed increases immediately. Cooling must cross a 2 °C band before reducing speed.
+    let held = previous == policy ? heldTemperature ?? temperature : temperature
+    let effective = max(temperature, min(held, temperature + 2))
+    previous = policy
+    heldTemperature = effective
+    return policy.target(temperature: effective, minimum: minimum, maximum: maximum)
   }
 }
 

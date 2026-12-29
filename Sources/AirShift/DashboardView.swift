@@ -418,6 +418,7 @@ extension Policy {
     switch mode {
     case .automatic: mode.title
     case .fixed, .minimum: "\(mode.title) · \(rpm.formatted()) RPM"
+    case .smart: "\(mode.title) · \(rpm.formatted()) RPM · MAX \(upper) °C"
     case .sensor: "\(sensor) · \(lower)–\(upper) °C"
     }
   }

@@ -109,6 +109,7 @@ extension Mode {
     case .automatic: AirShiftDesign.muted
     case .minimum: AirShiftDesign.minimum
     case .fixed: AirShiftDesign.fixed
+    case .smart: AirShiftDesign.smart
     case .sensor: AirShiftDesign.busy
     }
   }

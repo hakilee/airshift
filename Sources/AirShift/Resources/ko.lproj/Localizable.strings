@@ -32,7 +32,6 @@
 " (+1 day)" = " (다음 날)";
 "Enter a name." = "이름을 입력하세요.";
 "Select at least one starting day." = "시작 요일을 하나 이상 선택하세요.";
-"Use an increasing temperature range between 0 and 105 °C." = "0~105 °C 사이에서 시작보다 끝 온도를 높게 설정하세요.";
 "Enter an RPM within the selected fan’s hardware range." = "선택한 팬의 하드웨어 범위 내 RPM을 입력하세요.";
 "Name" = "이름";
 "Apply to" = "적용 대상";
@@ -48,9 +47,6 @@
 "At least one selected fan cannot set a minimum; it stays in automatic." = "최저 속도를 설정할 수 없는 팬은 자동 제어를 유지합니다.";
 "Holds the requested RPM. AirShift releases manual control at high thermal pressure." = "지정한 RPM을 유지합니다. 열 압력이 높아지면 자동 제어로 돌아갑니다.";
 "Sensor" = "센서";
-"Minimum at (°C)" = "최저 속도 온도 (°C)";
-"Maximum at (°C)" = "최고 속도 온도 (°C)";
-"Speed rises linearly across this range. If the sensor is unavailable, macOS takes over." = "이 범위에서 속도가 선형으로 증가합니다. 센서를 읽지 못하면 macOS가 제어합니다.";
 "Delete…" = "삭제…";
 "Cancel" = "취소";
 "Save" = "저장";
@@ -100,3 +96,13 @@
 "Enable %@" = "%@ 활성화";
 "Hardware range: %lld to %lld RPM" = "하드웨어 범위: %1$lld~%2$lld RPM";
 "AirShift needs administrator approval to control your Mac's fans until you pause control or quit." = "AirShift에서 팬을 제어하려면 관리자 승인이 필요합니다. 제어를 일시 중지하거나 앱을 종료할 때까지 적용됩니다.";
+"Smart minimum" = "스마트 최저 RPM";
+"Temperature" = "온도";
+"Point" = "제어점";
+"Click to add a point. Drag to adjust." = "클릭해 점을 추가하고 드래그해 조절하세요.";
+"Remove point" = "제어점 삭제";
+"Reset" = "초기화";
+"Automatic below the first point" = "첫 지점보다 낮은 온도에서는 자동 제어";
+"Each fan reaches its own maximum at the last point. Speed drops after 2 °C of cooling." = "마지막 지점에서 각 팬의 최고 속도에 도달합니다. 온도가 2°C 내려간 뒤 속도를 낮춥니다.";
+"AirShift controls RPM directly, not macOS. Sensor loss or high thermal pressure restores automatic control." = "macOS 대신 AirShift가 직접 속도를 조절합니다. 센서 오류나 높은 열 압력 감지 시 자동 제어로 돌아갑니다.";
+"Use increasing temperatures and nondecreasing speeds within each fan’s range." = "온도는 오름차순으로, RPM은 팬의 허용 범위에서 이전 값 이상으로 설정하세요.";

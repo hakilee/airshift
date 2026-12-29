@@ -32,7 +32,6 @@
 " (+1 day)" = " (+1 day)";
 "Enter a name." = "Enter a name.";
 "Select at least one starting day." = "Select at least one starting day.";
-"Use an increasing temperature range between 0 and 105 °C." = "Use an increasing temperature range between 0 and 105 °C.";
 "Enter an RPM within the selected fan’s hardware range." = "Enter an RPM within the selected fan’s hardware range.";
 "Name" = "Name";
 "Apply to" = "Apply to";
@@ -48,9 +47,6 @@
 "At least one selected fan cannot set a minimum; it stays in automatic." = "At least one selected fan cannot set a minimum; it stays in automatic.";
 "Holds the requested RPM. AirShift releases manual control at high thermal pressure." = "Holds the requested RPM. AirShift releases manual control at high thermal pressure.";
 "Sensor" = "Sensor";
-"Minimum at (°C)" = "Minimum at (°C)";
-"Maximum at (°C)" = "Maximum at (°C)";
-"Speed rises linearly across this range. If the sensor is unavailable, macOS takes over." = "Speed rises linearly across this range. If the sensor is unavailable, macOS takes over.";
 "Delete…" = "Delete…";
 "Cancel" = "Cancel";
 "Save" = "Save";
@@ -100,3 +96,13 @@
 "Enable %@" = "Enable %@";
 "Hardware range: %lld to %lld RPM" = "Hardware range: %lld to %lld RPM";
 "AirShift needs administrator approval to control your Mac's fans until you pause control or quit." = "AirShift needs administrator approval to control your Mac's fans until you pause control or quit.";
+"Smart minimum" = "Smart minimum";
+"Temperature" = "Temperature";
+"Point" = "Point";
+"Click to add a point. Drag to adjust." = "Click to add a point. Drag to adjust.";
+"Remove point" = "Remove point";
+"Reset" = "Reset";
+"Automatic below the first point" = "Automatic below the first point";
+"Each fan reaches its own maximum at the last point. Speed drops after 2 °C of cooling." = "Each fan reaches its own maximum at the last point. Speed drops after 2 °C of cooling.";
+"AirShift controls RPM directly, not macOS. Sensor loss or high thermal pressure restores automatic control." = "AirShift controls RPM directly, not macOS. Sensor loss or high thermal pressure restores automatic control.";
+"Use increasing temperatures and nondecreasing speeds within each fan’s range." = "Use increasing temperatures and nondecreasing speeds within each fan’s range.";
