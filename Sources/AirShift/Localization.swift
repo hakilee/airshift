@@ -21,6 +21,7 @@ extension Mode {
     case .automatic: "Automatic".localized
     case .minimum: "Minimum RPM".localized
     case .fixed: "Fixed RPM".localized
+    case .smart: "Smart minimum".localized
     case .sensor: "Temperature curve".localized
     }
   }

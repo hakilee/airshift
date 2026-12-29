@@ -8,6 +8,7 @@ enum AirShiftDesign {
   static let navigation = neutral(0xF1, 0x26)
   static let ink = neutral(0x14, 0xF7)
   static let muted = neutral(0x68, 0xB7)
+  static let smart = adaptive(0x36751B, 0xA3D88B)
   static let fixed = adaptive(0x245B9D, 0xA3C7FF)
   static let minimum = adaptive(0x176B68, 0x7AD7CF)
   static let busy = adaptive(0x95500F, 0xF6B775)

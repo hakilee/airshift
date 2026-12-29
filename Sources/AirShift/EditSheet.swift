@@ -50,11 +50,14 @@ struct EditSheet: View {
       }
       if rule.weekdays.isEmpty { return "Select at least one starting day.".localized }
     }
-    if policy.mode == .sensor {
-      if !(0...100).contains(policy.lower) || !(1...105).contains(policy.upper)
-        || policy.lower >= policy.upper
+    if policy.mode == .sensor || policy.mode == .smart {
+      if availableFans.isEmpty
+        || availableFans.contains(where: {
+          !policy.validCurve(minimum: $0.minimum, maximum: $0.maximum)
+        })
       {
-        return "Use an increasing temperature range between 0 and 105 °C.".localized
+        return "Use increasing temperatures and nondecreasing speeds within each fan’s range."
+          .localized
       }
     } else if policy.mode != .automatic {
       if !(1...20000).contains(policy.rpm)
@@ -144,7 +147,7 @@ struct EditSheet: View {
             )
             .foregroundStyle(AirShiftDesign.muted)
           }
-        case .sensor:
+        case .sensor, .smart:
           Picker("Sensor".localized, selection: $policy.sensor) {
             ForEach(model.sensors) { sensor in
               Label(sensor.pickerTitle, systemImage: sensor.component.symbol).tag(sensor.id)
@@ -153,18 +156,30 @@ struct EditSheet: View {
               Text(L10n.text("\(policy.sensor) (unavailable)")).tag(policy.sensor)
             }
           }
-          PolicyNumberField("Minimum at (°C)".localized, value: $policy.lower)
-          PolicyNumberField("Maximum at (°C)".localized, value: $policy.upper)
-          Text(
-            "Speed rises linearly across this range. If the sensor is unavailable, macOS takes over."
-              .localized
-          )
-          .foregroundStyle(AirShiftDesign.muted)
+          if policy.mode == .smart {
+            PolicyNumberField("Minimum RPM".localized, value: $policy.rpm)
+            Text(
+              "AirShift controls RPM directly, not macOS. Sensor loss or high thermal pressure restores automatic control."
+                .localized
+            )
+            .airNote()
+          }
         }
       }
       .formStyle(.columns)
       .textFieldStyle(.roundedBorder)
 
+      if policy.mode == .smart || policy.mode == .sensor,
+        let minimum = availableFans.map(\.minimum).max(),
+        let maximum = availableFans.map(\.maximum).min(), maximum > minimum
+      {
+        CurveEditor(
+          policy: $policy,
+          minimum: minimum,
+          maximum: maximum,
+          temperature: model.sensors.first { $0.id == policy.sensor }?.degrees
+        )
+      }
       if let issue {
         Label(issue, systemImage: "exclamationmark.circle").foregroundStyle(AirShiftDesign.busy)
       }

@@ -120,6 +120,7 @@ final class Dashboard {
   private let session = ControlSession()
   private var authorizationTask: Task<Void, Never>?
   private var observation: Set<AnyCancellable> = []
+  private var curves: [Int: CurveControl] = [:]
   private var sleeping = false
   private var generation = 0
 
@@ -163,6 +164,7 @@ final class Dashboard {
   }
 
   func pause() {
+    curves.removeAll()
     generation += 1
     let token = generation
     let hadControl = controlling
@@ -196,6 +198,7 @@ final class Dashboard {
     var requests = Array(repeating: FanRequest(), count: Int(FAN_LIMIT))
     var issues: [Int: String] = [:]
 
+    var nextCurves: [Int: CurveControl] = [:]
     if !sleeping && hardwareAvailable {
       for fan in fans {
         let policy = settings.effective(for: fan.id, at: date).policy
@@ -204,16 +207,27 @@ final class Dashboard {
           issues[fan.id] = "This Mac does not expose a writable automatic minimum.".localized
           continue
         }
-        let sensor = sensors.first { $0.id == policy.sensor }
-        guard
-          let target = policy.target(
-            temperature: sensor?.degrees,
+        let target: Int
+        if policy.mode == .sensor || policy.mode == .smart {
+          guard let sensor = sensors.first(where: { $0.id == policy.sensor }),
+            sensor.degrees.isFinite,
+            policy.validCurve(minimum: fan.minimum, maximum: fan.maximum)
+          else {
+            issues[fan.id] = "Sensor unavailable or curve invalid; using automatic.".localized
+            continue
+          }
+          var control = curves[fan.id] ?? CurveControl()
+          let requested = control.target(
+            for: policy,
+            temperature: sensor.degrees,
             minimum: fan.minimum,
             maximum: fan.maximum
           )
-        else {
-          issues[fan.id] = "Sensor unavailable or curve invalid; using automatic.".localized
-          continue
+          nextCurves[fan.id] = control
+          guard let requested else { continue }
+          target = requested
+        } else {
+          target = policy.rpm
         }
         guard let rpm = Int32(exactly: target) else {
           issues[fan.id] = "RPM is outside this fan's hardware range.".localized
@@ -223,12 +237,13 @@ final class Dashboard {
         requests[fan.id] = FanRequest(mode: Int32(mode.rawValue), rpm: rpm)
       }
     }
+    curves = nextCurves
     do {
       let reply = try await session.send(requests)
       guard token == generation else { return }
       for fan in fans {
         switch reply[fan.id] {
-        case Int32(FAN_OK.rawValue): break
+        case Int32(FAN_OK.rawValue): continue
         case Int32(FAN_UNAVAILABLE.rawValue):
           issues[fan.id] = "This firmware does not support the requested control.".localized
         case Int32(FAN_IN_USE.rawValue):
@@ -243,11 +258,13 @@ final class Dashboard {
         default:
           issues[fan.id] = "The fan rejected the requested setting; using automatic.".localized
         }
+        curves[fan.id] = nil
       }
       results = issues
     } catch {
       guard token == generation else { return }
       controlling = false
+      curves.removeAll()
       results.removeAll()
       self.error = error.localizedDescription
     }

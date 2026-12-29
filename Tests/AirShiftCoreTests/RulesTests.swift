@@ -84,3 +84,72 @@ import Testing
   #expect(settings.scheduleBlocks(for: 1, weekday: 2).map(\.minutes) == [0..<180])
   #expect(settings.scheduleBlocks(for: 0, weekday: 1).map(\.minutes) == [1320..<1440])
 }
+
+@Test func customCurveInterpolatesAndUsesEachFansMaximum() {
+  var policy = Policy(mode: .sensor)
+  policy.startRPM = 2500
+  policy.automaticBelow = true
+  policy.points = [CurvePoint(65, 3200), CurvePoint(75, 4500)]
+  policy.upper = 85
+  #expect(policy.target(temperature: 45, minimum: 1500, maximum: 5400) == nil)
+  #expect(policy.target(temperature: 55, minimum: 1500, maximum: 5400) == 2500)
+  #expect(policy.target(temperature: 60, minimum: 1500, maximum: 5400) == 2850)
+  #expect(policy.target(temperature: 70, minimum: 1500, maximum: 5400) == 3850)
+  #expect(policy.target(temperature: 85, minimum: 1500, maximum: 5400) == 5400)
+  #expect(policy.target(temperature: 100, minimum: 1500, maximum: 5800) == 5800)
+}
+
+@Test func smartMinimumUsesFloorAndRespondsToHeatingWithoutDelay() {
+  var policy = Policy(mode: .smart, rpm: 2500)
+  policy.automaticBelow = true
+  policy.points = [CurvePoint(65, 3500)]
+  var control = CurveControl()
+  func speed(_ t: Double?) -> Int? {
+    control.target(for: policy, temperature: t, minimum: 1500, maximum: 5000)
+  }
+  #expect(speed(40) == 2500)
+  #expect(speed(65) == 3500)
+  #expect(speed(64) == 3500)
+  #expect(speed(62) == 3400)
+  #expect(speed(80) == 5000)
+  #expect(speed(nil) == nil)
+  #expect(speed(60) == 3000)
+  #expect(speed(.nan) == nil)
+  #expect(speed(80) == 5000)
+  policy.rpm = 3000
+  #expect(speed(40) == 3000)
+  policy.mode = .sensor
+  #expect(speed(40) == nil)
+}
+
+@Test func invalidPointsFallBackToAutomatic() {
+  var policy = Policy(mode: .smart)
+  for points in [
+    [CurvePoint(55, 3000)], [CurvePoint(60, 2300)], [CurvePoint(70, 5200)],
+    [CurvePoint(70, 3500), CurvePoint(75, 3000)], [CurvePoint(80, 4500)],
+  ] {
+    policy.points = points
+    #expect(policy.target(temperature: 70, minimum: 1500, maximum: 5000) == nil)
+  }
+}
+
+@Test func legacyCurveAndNewScheduledCurvesRoundTrip() throws {
+  let data = Data(#"{"mode":"sensor","sensor":"Tp09","rpm":2500,"lower":55,"upper":80}"#.utf8)
+  let old = try JSONDecoder().decode(Policy.self, from: data)
+  #expect(old.target(temperature: 67.5, minimum: 1500, maximum: 4500) == 3000)
+  var settings = AirShiftCore.Settings()
+  var schedule = Schedule()
+  schedule.startMinute = 0
+  schedule.endMinute = 0
+  schedule.policy = Policy(mode: .smart, rpm: 2500)
+  schedule.policy.points = [CurvePoint(70, 4000)]
+  settings.schedules = [schedule]
+  settings.fans[0] = old
+  let decoded = try JSONDecoder()
+    .decode(AirShiftCore.Settings.self, from: JSONEncoder().encode(settings))
+  #expect(decoded == settings)
+  #expect(
+    decoded.effective(for: 0, at: Date()).policy
+      .target(temperature: 70, minimum: 1500, maximum: 5000) == 4000
+  )
+}
